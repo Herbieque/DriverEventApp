@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Road Condition Detector</string>
+
+    <!-- Header & Location -->
+    <string name="label_current_location">CURRENT LOCATION</string>
+    <string name="placeholder_address">742 Evergreen Terrace, Springfield</string>
+    <string name="label_latitude">Latitude</string>
+    <string name="label_longitude">Longitude</string>
+    <string name="placeholder_latitude">37.7749° N</string>
+    <string name="placeholder_longitude">-122.4194° W</string>
+
+    <!-- Telemetry -->
+    <string name="label_telemetry">TELEMETRY DATA</string>
+    <string name="label_speed">Speed</string>
+    <string name="placeholder_speed">45.0 km/h</string>
+    <string name="label_acceleration">Acceleration</string>
+    <string name="placeholder_acceleration">1.25 m/s²</string>
+
+    <!-- Event Detection -->
+    <string name="label_event_detection">ROAD EVENT DETECTION</string>
+    <string name="placeholder_event_title">NORMAL ROAD</string>
+    <string name="placeholder_event_subtext">Real-time monitoring active. No anomalies or potholes detected.</string>
+    <string name="label_status_badge">SYSTEM ACTIVE</string>
+
+    <!-- Buttons -->
+    <string name="btn_start_detection">Start Detection</string>
+    <string name="btn_stop_detection">Stop Detection</string>
+    <string name="btn_open_event_log">Open Event Log</string>
+</resources>
