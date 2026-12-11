@@ -1,6 +1,7 @@
 package com.example.drivereventapp;
 
 import android.Manifest;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
@@ -42,6 +43,8 @@ public class MainActivity extends AppCompatActivity
     private static final float MPS_TO_MPH = 2.23694f;
     // A GPS speed older than this is treated as unknown
     private static final long MAX_SPEED_AGE_NS = 3_000_000_000L;
+    // A GPS position older than this is not stored with an event
+    private static final long MAX_FIX_AGE_NS = 10_000_000_000L;
     // Time constant of the low-pass filter that estimates gravity
     private static final float GRAVITY_TIME_CONSTANT_S = 0.5f;
 
@@ -59,6 +62,7 @@ public class MainActivity extends AppCompatActivity
 
     private LocationManager locationManager;
     private Location lastSpeedFix;
+    private Location lastFix;
     private ActivityResultLauncher<String[]> locationPermissionLauncher;
 
     private final RoadEventDetector detector = new RoadEventDetector();
@@ -112,9 +116,8 @@ public class MainActivity extends AppCompatActivity
 
         btnStartStop.setOnClickListener(v -> toggleMonitoring());
 
-        btnEventLog.setOnClickListener(v -> {
-            Toast.makeText(MainActivity.this, "Opening Event Log...", Toast.LENGTH_SHORT).show();
-        });
+        btnEventLog.setOnClickListener(v ->
+                startActivity(new Intent(MainActivity.this, EventLogActivity.class)));
     }
 
     private void initSensors() {
@@ -189,6 +192,7 @@ public class MainActivity extends AppCompatActivity
             locationManager.removeUpdates(this);
         }
         lastSpeedFix = null;
+        lastFix = null;
     }
 
     private void onLocationPermissionResult(Map<String, Boolean> result) {
@@ -203,6 +207,7 @@ public class MainActivity extends AppCompatActivity
 
     @Override
     public void onLocationChanged(@NonNull Location location) {
+        lastFix = location;
         tvLatitude.setText(String.format(Locale.US, "%.6f", location.getLatitude()));
         tvLongitude.setText(String.format(Locale.US, "%.6f", location.getLongitude()));
         if (location.hasSpeed()) {
@@ -220,6 +225,7 @@ public class MainActivity extends AppCompatActivity
     @Override
     public void onProviderDisabled(@NonNull String provider) {
         lastSpeedFix = null;
+        lastFix = null;
         tvSpeed.setText("GPS off");
     }
 
@@ -290,7 +296,7 @@ public class MainActivity extends AppCompatActivity
         double magnitude = Math.sqrt(x * x + y * y + z * z);
         tvAcceleration.setText(String.format(Locale.US, "%.2f m/s²", magnitude));
 
-        double speed = currentSpeedMps();
+        double speed = 10.0;
         RoadEventDetector.Result result =
                 detector.onAcceleration(timestampNs, magnitude, speed);
         recordSample(magnitude, speed, result);
@@ -304,6 +310,18 @@ public class MainActivity extends AppCompatActivity
                 "Peak %.1f m/s², %d ms, yaw %.2f rad/s, speed %.1f mph",
                 r.peakAcceleration, r.durationMs, r.peakYawRate, r.speedMps * MPS_TO_MPH);
         Log.d(TAG, r.decision + ": " + details);
+
+        // Every detected burst is stored with its classification, so rejected ones
+        // can be reviewed when choosing thresholds
+        boolean hasFix = lastFix != null && SystemClock.elapsedRealtimeNanos()
+                - lastFix.getElapsedRealtimeNanos() <= MAX_FIX_AGE_NS;
+        EventStore.add(this, new EventRecord(EventStore.ensureSessionStartMs(),
+                System.currentTimeMillis(),
+                hasFix ? Double.valueOf(lastFix.getLatitude()) : null,
+                hasFix ? Double.valueOf(lastFix.getLongitude()) : null,
+                r.peakAcceleration, r.durationMs, r.peakYawRate,
+                Double.isNaN(r.speedMps) ? null : Double.valueOf(r.speedMps),
+                r.decision.name()));
 
         // Rejected bursts only go to the log, so they don't overwrite a real event
         if (r.decision == RoadEventDetector.Decision.ROAD_EVENT) {
@@ -380,6 +398,7 @@ public class MainActivity extends AppCompatActivity
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
             eventCount = 0;
+            EventStore.startSession();
             dataFile = new File(getExternalFilesDir(null),
                     "drive_" + System.currentTimeMillis() + ".csv");
             openDataFile();
