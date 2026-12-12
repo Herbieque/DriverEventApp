@@ -191,7 +191,7 @@ public class DetectionService extends Service implements SensorEventListener, Lo
     // ---- Starting and stopping ----
 
     private void startMonitoring() {
-        // startForegroundService() requires this call within a few seconds, so do it first
+        // startForegroundService() requires this call within a few seconds
         try {
             Notification notification = buildNotification();
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -347,7 +347,7 @@ public class DetectionService extends Service implements SensorEventListener, Lo
 
     @Override
     public void onAccuracyChanged(Sensor sensor, int accuracy) {
-        // Not needed for this app
+
     }
 
     private void updateGravity(SensorEvent event) {
@@ -384,7 +384,7 @@ public class DetectionService extends Service implements SensorEventListener, Lo
         double magnitude = Math.sqrt(x * x + y * y + z * z);
         if (listener != null) listener.onAcceleration(magnitude);
 
-        double speed = 10.0;
+        double speed = currentSpeedMps();
         RoadEventDetector.Result result =
                 detector.onAcceleration(timestampNs, magnitude, speed);
         recordSample(magnitude, speed, result);
@@ -405,7 +405,6 @@ public class DetectionService extends Service implements SensorEventListener, Lo
         Log.d(TAG, r.decision + ": " + details);
 
         // Every detected burst is stored with its classification, so rejected ones
-        // can be reviewed when choosing thresholds
         boolean hasFix = lastFix != null && SystemClock.elapsedRealtimeNanos()
                 - lastFix.getElapsedRealtimeNanos() <= MAX_FIX_AGE_NS;
         EventStore.add(this, new EventRecord(EventStore.ensureSessionStartMs(),
@@ -428,7 +427,7 @@ public class DetectionService extends Service implements SensorEventListener, Lo
     // ---- Location ----
 
     private void startLocation() {
-        // Checked directly here so Android Studio can verify it before the request below
+
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
                 != PackageManager.PERMISSION_GRANTED) {
             return;
